@@ -115,6 +115,22 @@ h1{font-family:var(--display);font-weight:600;font-style:italic;font-size:clamp(
 .body p,#plain p{text-align:justify;hyphens:auto;text-indent:1.4em}
 .body p.first,#plain p.first{text-indent:0}
 .body p.date,#plain p.date{text-indent:0;text-align:center;font-style:italic;margin-bottom:.8em}
+.body p.centre,#plain p.centre,.body p.break,#plain p.break{text-indent:0;text-align:center}
+.body p.break,#plain p.break{margin:.5em 0;opacity:.6}
+.art-fig{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+.page .art-fig{position:absolute;inset:0}
+.art-fig img{display:block;max-width:100%;min-height:0}
+.page .art-fig.full img{width:100%;height:100%;object-fit:cover;flex:1}
+.page .art-fig.framed{padding:11% 10%}
+.art-fig.framed img{object-fit:contain;max-height:100%;border:1px solid #0003;padding:6px;background:#fff8}
+#plain .art-fig{margin:1.5em 0}
+.art-fig figcaption{font-style:italic;font-size:.85em;text-align:center;padding:0 8%}
+.page .art-fig.full figcaption{position:absolute;left:0;right:0;bottom:0;background:#000a;color:#fff;padding:8px}
+.full-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.silver{--gold:#d5d9de}
+.silver .foil{background-image:linear-gradient(105deg,#9aa0a8,#f4f6f8 38%,#aeb4bc 55%,#e6e9ed 80%,#8d939b)}
+.spine.font-serif b{font-family:var(--text);font-weight:400}
+.spine.font-italic b{font-style:italic}
 .open-head{text-align:center;padding:8% 0 1.4em}
 .open-head .num{font-family:var(--display);font-size:1.25em;font-weight:600}
 .open-head h3{font:italic 600 1.9em/1.1 var(--display);margin:.15em 0 .35em}
@@ -147,6 +163,30 @@ dialog select{padding:4px 8px}
 body.night .page,body.night #plain article{background:#23261f;color:#e6e2d2}
 body.night .contents button{border-color:#e6e2d255}
 body.calm *{transition:none!important}
+#editBtn{position:fixed;top:12px;left:64px;z-index:4;background:#1f271b;color:#efe9d6;border-color:#e3cb9466;height:42px}
+#reader:not([hidden]) ~ #editBtn,body.away #editBtn{display:none}
+#studio{position:fixed;inset:0;z-index:6;overflow:auto;background:#eef0e6;color:var(--ink);padding:0 16px 60px}
+#studio .wrap{max-width:720px;margin:0 auto}
+#studio header{position:sticky;top:0;background:#eef0e6;display:flex;gap:8px;align-items:center;padding:12px 0;border-bottom:1px solid #0002;margin-bottom:16px;z-index:1}
+#studio h2{font:italic 600 1.7rem var(--display);flex:1;overflow-wrap:anywhere}
+#studio h3{font:600 1.35rem var(--display);margin:22px 0 8px}
+#studio .btn{background:#fff}
+#studio .btn.main{background:#1f271b;color:#fff}
+#studio .btn.danger{color:#8a1c1c;border-color:#8a1c1c}
+#studio .bar2{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+#studio .item{display:flex;gap:6px;align-items:center;background:#fff;border:1px solid #0002;border-radius:10px;padding:8px;margin-bottom:8px}
+#studio .item span{flex:1;min-width:0;overflow-wrap:anywhere}
+#studio .item small{display:block;opacity:.65}
+#studio .item .btn{padding:4px 11px}
+#studio label{display:block;margin:12px 0;font-weight:600}
+#studio input:not([type=checkbox]):not([type=file]):not([type=color]),#studio select,#studio textarea{display:block;width:100%;margin-top:4px;font:inherit;font-weight:400;font-size:1rem;padding:8px 10px;border:1px solid #0005;border-radius:8px;background:#fff;color:var(--ink)}
+#studio input[type=color]{display:block;width:70px;height:38px;margin-top:4px}
+#studio textarea{min-height:45vh;line-height:1.55;font-size:1.05rem;resize:vertical}
+#studio .check{display:flex;gap:10px;align-items:center;font-weight:400}
+#studio .note{font-size:.95rem;opacity:.75}
+#studio .thumb{max-width:220px;max-height:220px;display:block;margin:8px 0;background:#777;border-radius:6px}
+#studioMsg{position:fixed;left:50%;top:64px;translate:-50% 0;z-index:8;background:#1f271b;color:#fff;border-radius:999px;padding:8px 18px;max-width:calc(100% - 24px);text-align:center}
+#studioMsg:empty{display:none}
 #lock{position:fixed;top:12px;left:12px;z-index:4;width:42px;height:42px;border-radius:50%;border:1px solid #e3cb9466;background:#1d2419;display:grid;place-items:center;padding:0;box-shadow:0 4px 12px #0005}
 #lock:hover{background:#2c3726}
 .hint{max-width:34em;padding:0 16px;text-align:center}
@@ -213,11 +253,12 @@ try { Object.assign(prefs, JSON.parse(localStorage.getItem('hazel-prefs') || '{}
 
 // *italic* markers -> words made of [text, isItalic] runs
 function toWords(text){
-  const words = []; let word = [], run = '', it = false;
-  const endRun = () => { if (run) word.push([run, it]); run = ''; };
+  const words = []; let word = [], run = '', it = false, bold = false;
+  const endRun = () => { if (run) word.push([run, it, bold]); run = ''; };
   const endWord = () => { endRun(); if (word.length) words.push(word); word = []; };
-  for (const c of text) {
-    if (c === '*') { endRun(); it = !it; }
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '*') { endRun(); if (text[i+1] === '*') { bold = !bold; i++; } else it = !it; }
     else if (/\s/.test(c)) endWord();
     else run += c;
   }
@@ -226,17 +267,29 @@ function toWords(text){
 }
 function setWords(node, words){
   node.textContent = '';
-  let em = null;
-  words.forEach((w, n) => {
-    if (n) { const joined = em && w[0][1]; (joined ? em : node).append(' '); }
-    for (const [t, it] of w) {
-      if (it) { if (!em) { em = document.createElement('em'); node.append(em); } em.append(t); }
-      else { em = null; node.append(t); }
+  let cur_ = null, key = '';
+  const open = (it, bold) => {
+    const k = `${+it}${+bold}`;
+    if (k !== key) {
+      key = k; cur_ = node;
+      if (bold) cur_ = cur_.appendChild(document.createElement('strong'));
+      if (it) cur_ = cur_.appendChild(document.createElement('em'));
     }
+    return cur_;
+  };
+  words.forEach((w, n) => {
+    if (n) { const same = key === `${+w[0][1]}${+w[0][2]}`; (same ? cur_ : node).append(' '); if (!same) key = ''; }
+    for (const [t, it, bold] of w) open(it, bold).append(t);
   });
   return node;
 }
-const isDate = t => /^Day \d+,/.test(t);
+// lines that sit on their own, centred
+function special(t){
+  if (t.trim() === '***') return el('p', 'break', '⁂');
+  if (t.startsWith('> ')) return setWords(el('p', 'centre'), toWords(t.slice(2)));
+  if (/^Day \d+,/.test(t)) return el('p', 'date', t);
+  return null;
+}
 const chapterName = (ch, n) => 'Chapter ' + n + (ch.title ? ': ' + ch.title : '');
 function chapterHead(ch, n){
   const head = el('div', 'open-head');
@@ -253,6 +306,14 @@ function coverEl(b){
   c.innerHTML = '<div class="art"></div><div class="shade"></div><div class="frame"></div><h2 class="foil"></h2><p class="foil"></p>';
   c.querySelector('.art').style.setProperty('--art', `url(${b.art})`);
   c.querySelector('h2').textContent = b.title;
+  if (b.spine?.metal === 'silver') c.classList.add('silver');
+  if (!b.art) c.querySelector('.art').remove();
+  else if (b.spine?.coverStyle === 'full') {
+    c.querySelector('.art').remove();
+    const img = el('img', 'full-art'); img.src = b.art; img.alt = '';
+    c.prepend(img);
+    if (b.spine.hideTitle) c.querySelectorAll('h2, p, .frame').forEach(x => x.remove());
+  }
   c.querySelector('p').textContent = AUTHOR;
   return c;
 }
@@ -266,6 +327,10 @@ function bookEl(b, w, h, t){
   // shrink long titles so the title and author always fit on the spine
   s.querySelector('b').style.fontSize = Math.min(t * .43, h * .52 / (b.title.length * .47)) + 'px';
   s.querySelector('span').textContent = AUTHOR;
+  const look = b.spine || {};
+  if (look.text) { const t_ = s.querySelector('b'); t_.textContent = look.text; t_.style.fontSize = Math.min(t * .43, h * .52 / (look.text.length * .47)) + 'px'; }
+  if (look.font) s.classList.add('font-' + look.font);
+  if (look.metal === 'silver') s.classList.add('silver');
   k.querySelector('.f-spine').append(s);
   k.querySelector('.f-front').append(coverEl(b));
   return k;
@@ -346,6 +411,7 @@ function buildShelf(){
 }
 
 /* ---- taking a book off the shelf ---- */
+let exitPreview = null;
 let cur = null, flip = null, busy = false, pageCount = 0, starts = [];
 
 function flyFrames(slot, w, h){
@@ -389,6 +455,7 @@ async function openBook(b, slot){
   $('next').focus({ preventScroll:true });
 }
 async function closeBook(){
+  if (exitPreview) return exitPreview();
   if (busy) return; busy = true;
   if (flip && flip.getCurrentPageIndex() > 0 && !prefs.plain) {
     const pf = flip.flipController;
@@ -420,9 +487,10 @@ function paginate(ch, n, w, h){
   body.append(chapterHead(ch, n));
   const flush = () => { pages.push([...body.childNodes]); body.textContent = ''; };
   ch.paras.forEach((text, pi) => {
-    if (isDate(text)) { body.append(el('p', 'date', text)); return; }
+    const own = special(text);
+    if (own) { body.append(own); if (!fits() && body.childNodes.length > 1) { own.remove(); flush(); body.append(own); } return; }
     let words = toWords(text), cont = false;
-    const first = pi === 0 || isDate(ch.paras[pi - 1]);
+    const first = pi === 0 || !!special(ch.paras[pi - 1]);
     while (words.length) {
       const p = setWords(el('p', (first || cont) ? 'first' : ''), words);
       body.append(p);
@@ -440,6 +508,18 @@ function paginate(ch, n, w, h){
   return pages;
 }
 
+function artFigure(ch){
+  const f = el('figure', 'art-fig ' + ch.layout), img = el('img');
+  img.src = ch.image; img.alt = ch.title || 'Illustration'; img.draggable = false;
+  f.append(img);
+  if (ch.title) f.append(el('figcaption', '', ch.title));
+  return f;
+}
+function artPage(ch){
+  const p = el('div', 'page');
+  p.append(artFigure(ch));
+  return p;
+}
 function makePage(content, folio, hard){
   const p = el('div', 'page');
   if (hard) p.dataset.density = 'hard';
@@ -453,20 +533,28 @@ function buildPages(w, h){
   const front = el('div','page'); front.dataset.density = 'hard'; front.append(coverEl(cur));
   const title = el('div','titlepage');
   title.append(el('h3','',cur.title), el('div','',AUTHOR));
-  const contents = el('div','contents');
-  contents.append(el('h3','','Contents'));
-  const pages = [front, makePage(title), makePage(contents)];
+  const pages = [front, makePage(title)];
+  const chapters = cur.chapters.filter(c => c.kind !== 'art');
+  const perPage = Math.max(4, Math.floor((h - 150) / 46));
+  const lists = [];
+  for (let i = 0; i < Math.max(1, Math.ceil(chapters.length / perPage)); i++) {
+    const list = el('div','contents'); list.append(el('h3','', i ? 'Contents, continued' : 'Contents'));
+    lists.push(list); pages.push(makePage(list));
+  }
   starts = [];
-  cur.chapters.forEach((ch, i) => {
-    starts.push(pages.length);
-    paginate(ch, i + 1, w, h).forEach(nodes => {
+  let n = 0;
+  cur.chapters.forEach(ch => {
+    if (ch.kind === 'art') { pages.push(artPage(ch)); return; }
+    const num = ++n, start = pages.length;
+    starts.push(start);
+    paginate(ch, num, w, h).forEach(nodes => {
       const body = el('div','body'); body.append(...nodes);
-      pages.push(makePage(body, pages.length - 2));
+      pages.push(makePage(body, pages.length - 1 - lists.length));
     });
     const b = el('button'); b.type = 'button';
-    b.append(el('span','',chapterName(ch, i+1)), el('span','',starts[i] - 2));
-    b.onclick = () => go(starts[i]);
-    contents.append(b);
+    b.append(el('span','',chapterName(ch, num)), el('span','',start - 1 - lists.length));
+    b.onclick = () => go(start);
+    lists[Math.floor((num - 1) / perPage)].append(b);
   });
   pages.push(makePage(el('div','end','To be continued')));
   if (pages.length % 2 === 0) pages.push(makePage()); // even total, so the back cover closes on its own
@@ -560,16 +648,18 @@ function render(startChapter){
   const sel = $('chapters');
   sel.textContent = '';
   sel.append(new Option(prefs.plain ? 'Top' : 'Front pages', '0'));
-  cur.chapters.forEach((c, i) => sel.append(new Option('Chapter ' + (i + 1), String(i + 1))));
+  cur.chapters.filter(c => c.kind !== 'art').forEach((c, i) => sel.append(new Option('Chapter ' + (i + 1), String(i + 1))));
   $('plain').hidden = !prefs.plain;
   $('bookArea').hidden = $('pager').hidden = prefs.plain;
 
   if (prefs.plain) {
     const a = el('article');
     a.append(el('div','open-head')); a.firstChild.append(el('h3','',cur.title), el('div','',AUTHOR));
-    cur.chapters.forEach((ch, i) => {
-      const head = chapterHead(ch, i+1); head.id = 'ch' + (i+1);
-      a.append(head, ...ch.paras.map((t, j) => isDate(t) ? el('p','date',t) : setWords(el('p', j ? '' : 'first'), toWords(t))));
+    let n = 0;
+    cur.chapters.forEach(ch => {
+      if (ch.kind === 'art') { a.append(artFigure(ch)); return; }
+      const head = chapterHead(ch, ++n); head.id = 'ch' + n;
+      a.append(head, ...ch.paras.map((t, j) => special(t) || setWords(el('p', j ? '' : 'first'), toWords(t))));
     });
     $('plain').textContent = ''; $('plain').append(a); $('plain').scrollTop = 0;
     return;
@@ -656,9 +746,335 @@ addEventListener('resize', () => {
     if (innerWidth === lastW && Math.abs(innerHeight - lastH) < 120) return;
     lastW = innerWidth; lastH = innerHeight;
     buildShelf();
-    if (cur) { $('case').querySelectorAll('.slot')[BOOKS.indexOf(cur)].classList.add('gone'); render(currentChapter()); }
+    if (cur) { $('case').querySelectorAll('.slot')[BOOKS.indexOf(cur)]?.classList.add('gone'); render(currentChapter()); }
   }, 250);
 });
+
+/* ---- the editing room ---- */
+const studio = el('section'); studio.id = 'studio'; studio.hidden = true;
+const studioMsg = el('div'); studioMsg.id = 'studioMsg'; studioMsg.setAttribute('role', 'status');
+const editBtn = el('button', 'btn', 'Edit books'); editBtn.id = 'editBtn'; editBtn.hidden = true;
+document.body.append(editBtn, studio, studioMsg);
+let dirty = false, msgTimer;
+
+function studioToggle(on){
+  editBtn.hidden = !on;
+  if (!on) { studio.hidden = true; dirty = false; }
+}
+function say(text){ studioMsg.textContent = text; clearTimeout(msgTimer); msgTimer = setTimeout(() => studioMsg.textContent = '', 3500); }
+
+/* database calls made while signed in */
+async function db(path, method = 'GET', body, prefer = 'return=representation'){
+  const t = await token();
+  if (!t) throw new Error('signed out');
+  const res = await fetch(DB + '/rest/v1/' + path, { method, cache: 'no-store', body: body && JSON.stringify(body),
+    headers: { apikey: KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json', Prefer: prefer } });
+  if (!res.ok) throw new Error('database ' + res.status);
+  const text = await res.text();
+  return text ? JSON.parse(text) : [];
+}
+// every change must touch at least one row, or something is wrong
+async function change(path, body){
+  const rows = await db(path, 'PATCH', body);
+  if (!rows.length) throw new Error('nothing changed');
+  return rows[0];
+}
+async function run(work, done){
+  try { await work(); if (done) say(done); }
+  catch (e) { console.warn(e); say('That didn’t save. Check your connection and try again. Your text is still here.'); }
+}
+
+/* small building blocks */
+const btn = (text, onclick, cls = '') => { const b = el('button', 'btn ' + cls, text); b.type = 'button'; b.onclick = onclick;
+  if (text === '↑' || text === '↓') b.setAttribute('aria-label', text === '↑' ? 'Move up' : 'Move down');
+  return b; };
+const row = (...kids) => { const d = el('div', 'bar2'); d.append(...kids); return d; };
+function field(label, input){ const l = el('label', '', label); l.append(input); return l; }
+function input(value, type = 'text'){ const i = el('input'); i.type = type; i.value = value ?? ''; return i; }
+function select(value, options){ const s = el('select'); for (const [v, t] of options) s.append(new Option(t, v)); s.value = value; return s; }
+function check(label, on){ const l = el('label', 'check'), c = el('input'); c.type = 'checkbox'; c.checked = on; l.append(c, el('span', '', label)); return [l, c]; }
+function item(title, note, ...actions){
+  const d = el('div', 'item'), s = el('span', '', title);
+  if (note) s.append(el('small', '', note));
+  d.append(s, ...actions);
+  return d;
+}
+function screen(title, back){
+  dirty = false;
+  const wrap = el('div', 'wrap'), head = el('header');
+  head.append(btn(back ? 'Back' : 'Close', () => {
+    if (dirty && !confirm('Leave without saving your changes?')) return;
+    dirty = false;
+    back ? back() : (studio.hidden = true, loadBooks());
+  }), el('h2', '', title));
+  wrap.append(head);
+  studio.textContent = ''; studio.append(wrap); studio.hidden = false; studio.scrollTop = 0;
+  return wrap;
+}
+async function move(table, list, i, step, redraw){
+  const j = i + step;
+  if (j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  await run(async () => {
+    // renumber whatever is out of place, so the order can never end up tied
+    for (let n = 0; n < list.length; n++) if (list[n].position !== n + 1) { await change(`${table}?id=eq.${list[n].id}`, { position: n + 1 }); list[n].position = n + 1; }
+  });
+  redraw();
+}
+
+/* pictures are shrunk before upload */
+async function upload(file, keepTransparency){
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const c = el('canvas'); c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  const type = keepTransparency ? 'image/png' : 'image/jpeg';
+  const blob = await new Promise(r => c.toBlob(r, type, .86));
+  const name = `${crypto.randomUUID()}.${keepTransparency ? 'png' : 'jpg'}`;
+  const res = await fetch(`${DB}/storage/v1/object/art/${name}`, { method: 'POST', body: blob,
+    headers: { apikey: KEY, Authorization: 'Bearer ' + await token(), 'Content-Type': type } });
+  if (!res.ok) throw new Error('upload ' + res.status);
+  return `${DB}/storage/v1/object/public/art/${name}`;
+}
+
+/* ---- all books ---- */
+async function booksScreen(){
+  const wrap = screen('Your books');
+  let books;
+  try { books = await db('books?select=*&deleted_at=is.null&order=position'); }
+  catch { wrap.append(el('p', '', 'The books couldn’t be loaded. Close this and try again.')); return; }
+  books.forEach((b, i) => wrap.append(item(b.title, b.published ? 'On the shelf' : 'Hidden from visitors',
+    btn('↑', () => move('books', books, i, -1, booksScreen)), btn('↓', () => move('books', books, i, 1, booksScreen)),
+    btn('Edit', () => bookScreen(b), 'main'))));
+  wrap.append(row(
+    btn('Add a book', () => run(async () => {
+      const title = prompt('Title of the new book:')?.trim();
+      if (!title) return;
+      const [b] = await db('books', 'POST', { slug: 'book-' + Date.now().toString(36), title, position: books.length + 1, published: false, color: '#3f5138' });
+      bookScreen(b);
+    })),
+    btn('Deleted items', binScreen),
+    btn('Export all', exportAll)));
+  wrap.append(el('p', 'note', 'Export all downloads a backup of every book. Do it now and then, and keep the files somewhere safe.'));
+}
+
+/* ---- one book ---- */
+async function bookScreen(b){
+  const wrap = screen(b.title, booksScreen);
+  let blocks, drafts;
+  try {
+    [blocks, drafts] = await Promise.all([
+      db(`blocks?select=*&book_id=eq.${b.id}&deleted_at=is.null&order=position`), db('drafts?select=block_id')]);
+  } catch { wrap.append(el('p', '', 'This book couldn’t be loaded. Go back and try again.')); return; }
+  const pending = new Set(drafts.map(d => d.block_id));
+
+  wrap.append(el('h3', '', 'Pages'));
+  let n = 0;
+  blocks.forEach((x, i) => {
+    const name = x.kind === 'art' ? 'Art' + (x.title ? ': ' + x.title : '') : chapterName(x, ++n);
+    const state = !x.published ? 'Draft, not visible yet' : pending.has(x.id) ? 'Published, with unpublished changes' : 'Published';
+    wrap.append(item(name, state,
+      btn('↑', () => move('blocks', blocks, i, -1, () => bookScreen(b))), btn('↓', () => move('blocks', blocks, i, 1, () => bookScreen(b))),
+      btn('Edit', () => (x.kind === 'art' ? artScreen : chapterScreen)(b, x), 'main')));
+  });
+  const next = blocks.reduce((m, x) => Math.max(m, x.position), 0) + 1;
+  wrap.append(row(
+    btn('Add chapter', () => chapterScreen(b, { kind: 'chapter', title: '', body: '', position: next })),
+    btn('Add art page', () => artScreen(b, { kind: 'art', title: '', image: '', layout: 'full', position: next }))));
+
+  wrap.append(el('h3', '', 'Cover and spine'));
+  const look = { ...(b.spine || {}) };
+  const title = input(b.title), colour = input(b.color, 'color');
+  const texture = select(b.texture, [['worn', 'Worn leather'], ['fine', 'Fine leather'], ['cracked', 'Cracked leather'], ['smooth', 'Smooth']]);
+  const metal = select(look.metal || 'gold', [['gold', 'Gold'], ['silver', 'Silver']]);
+  const spineText = input(look.text); spineText.placeholder = 'Same as the title';
+  const font = select(look.font || '', [['', 'Classic'], ['italic', 'Italic'], ['serif', 'Book serif']]);
+  const art = input('', 'file'); art.accept = 'image/png,image/jpeg,image/webp';
+  const style = select(look.coverStyle || 'silhouette', [['silhouette', 'See-through silhouette (transparent PNG)'], ['full', 'Picture fills the whole cover']]);
+  const [hideL, hide] = check('My picture already has the title, so hide the site’s title', !!look.hideTitle);
+  const [noneL, none] = check('No picture on the cover', !!look.noArt);
+  const [shownL, shown] = check('Show this book to visitors', b.published);
+  const peek = el('div'); peek.style.cssText = 'display:flex;gap:18px;justify-content:center;align-items:flex-end;margin:14px 0';
+  const current = () => ({ ...b, title: title.value.trim() || b.title, color: colour.value, texture: texture.value,
+    spine: { metal: metal.value, text: spineText.value.trim(), font: font.value, coverStyle: style.value, hideTitle: hide.checked, noArt: none.checked } });
+  const draw = () => {   // live preview of the spine and cover
+    const v = current(), view = bookView(v, []);
+    if (art.files[0] && !none.checked) view.art = URL.createObjectURL(art.files[0]);
+    else if (none.checked) view.art = '';
+    const cover = el('div'); cover.style.cssText = 'width:200px;height:300px'; cover.append(coverEl(view));
+    const k = bookEl(view, 198, 300, 57), spine = el('div'); spine.style.cssText = 'width:57px;height:300px;--t:57px';
+    spine.append(k.querySelector('.spine'));
+    spine.firstChild.style.setProperty('--c', v.color);
+    peek.textContent = ''; peek.append(spine, cover);
+  };
+  const form = el('div');
+  form.append(field('Title', title), peek, field('Cover colour', colour), field('Binding', texture), field('Lettering', metal),
+    field('Spine wording', spineText), field('Spine font', font), field('Cover picture (choose to replace)', art),
+    field('How the picture is used', style), hideL, noneL, shownL);
+  form.addEventListener('input', () => { dirty = true; draw(); });
+  wrap.append(form);
+  draw();
+  wrap.append(row(
+    btn('Save cover and settings', () => run(async () => {
+      const v = current();
+      const patch = { title: v.title, color: v.color, texture: v.texture, spine: v.spine, published: shown.checked };
+      if (art.files[0]) { say('Uploading the picture…'); patch.cover_art = await upload(art.files[0], style.value === 'silhouette'); }
+      Object.assign(b, await change('books?id=eq.' + b.id, patch));
+      dirty = false; say('Saved.'); bookScreen(b);
+    }), 'main'),
+    btn('Delete book', () => {
+      if (confirm(`Delete “${b.title}”? You can restore it from Deleted items.`)) run(async () => { await change('books?id=eq.' + b.id, { deleted_at: new Date().toISOString() }); booksScreen(); }, 'Book deleted.');
+    }, 'danger')));
+}
+
+/* shows a book in the real reader, including changes that aren't published yet */
+async function preview(b, block){
+  await run(async () => {
+    const blocks = await db(`blocks?select=*&book_id=eq.${b.id}&deleted_at=is.null&order=position`);
+    const i = blocks.findIndex(x => x.id === block.id);
+    const list = blocks.filter(x => x.published || x.id === block.id);
+    if (i < 0) list.push(block);
+    else list[list.findIndex(x => x.id === block.id)] = block;
+    list.sort((a, c) => a.position - c.position);
+    cur = bookView(b, list);
+    const at = list.slice(0, list.indexOf(block) + 1).filter(x => x.kind !== 'art').length;
+    const y = studio.scrollTop;
+    exitPreview = () => { exitPreview = null; $('reader').hidden = true; destroy(); cur = null; studio.hidden = false; studio.scrollTop = y; document.body.classList.remove('away'); $('back').textContent = 'Back to shelf'; };
+    studio.hidden = true; document.body.classList.add('away'); $('back').textContent = 'Back to editing';
+    $('reader').hidden = false;
+    render(block.kind === 'art' ? 0 : at);
+  });
+}
+
+/* ---- a chapter ---- */
+async function chapterScreen(b, x){
+  const wrap = screen(x.id ? 'Edit chapter' : 'New chapter', () => bookScreen(b));
+  let draft = null;
+  if (x.id) {
+    try { draft = (await db('drafts?select=data&block_id=eq.' + x.id))[0]?.data; }
+    catch { wrap.append(el('p', '', 'This chapter couldn’t be loaded. Go back and try again.')); return; }
+  }
+  const title = input(draft?.title ?? x.title); title.placeholder = 'Optional';
+  const body = el('textarea'); body.value = draft?.body ?? x.body; body.spellcheck = true;
+  const touched = () => dirty = true;
+  title.oninput = body.oninput = touched;
+  // wraps the selected words, or inserts at the cursor
+  const around = mark => () => {
+    const a = body.selectionStart, z = body.selectionEnd, picked = body.value.slice(a, z);
+    const wrapped = picked.split('\n').map(l => l.trim() ? l.replace(/^(\s*)(.*?)(\s*)$/, `$1${mark}$2${mark}$3`) : l).join('\n');
+    body.setRangeText(picked ? wrapped : mark + mark, a, z, picked ? 'select' : 'end');
+    if (!picked) body.setSelectionRange(a + mark.length, a + mark.length);
+    body.focus(); touched();
+  };
+  const atLine = text => () => {
+    const a = body.value.lastIndexOf('\n', body.selectionStart - 1) + 1;
+    body.setRangeText(text, a, a, 'end'); body.focus(); touched();
+  };
+  wrap.append(field('Chapter title', title),
+    row(btn('Italic', around('*')), btn('Bold', around('**')), btn('Centre line', atLine('> ')), btn('Scene break', atLine('***\n'))),
+    field('Chapter text', body),
+    el('p', 'note', 'Each new line starts a new paragraph. *Stars* make italics and **double stars** make bold.'));
+  if (draft) wrap.append(el('p', 'note', 'You are looking at unpublished changes.'));
+
+  const now = () => ({ title: title.value.trim(), body: body.value });
+  const create = async published => { const [made] = await db('blocks', 'POST', { book_id: b.id, kind: 'chapter', position: x.position, published, ...now() }); Object.assign(x, made); };
+  wrap.append(row(
+    btn('Publish', () => run(async () => {
+      if (!x.id) await create(true);
+      else { Object.assign(x, await change('blocks?id=eq.' + x.id, { ...now(), published: true })); await db('drafts?block_id=eq.' + x.id, 'DELETE'); }
+      draft = null; dirty = false;
+    }, 'Published. Visitors can read it now.'), 'main'),
+    btn('Save draft', () => run(async () => {
+      if (!x.id) await create(false);
+      else if (!x.published) Object.assign(x, await change('blocks?id=eq.' + x.id, now()));
+      else await db('drafts', 'POST', { block_id: x.id, data: now(), updated_at: new Date().toISOString() }, 'resolution=merge-duplicates,return=representation');
+      dirty = false;
+    }, 'Draft saved. Visitors can’t see these changes.')),
+    btn('Preview', () => preview(b, { ...x, id: x.id || 'new', published: true, ...now() }))));
+  const older = el('div');
+  wrap.append(row(
+    btn('Earlier versions', () => run(async () => {
+      if (!x.id) return say('There are no earlier versions yet.');
+      const past = await db(`history?select=old,changed_at&source=eq.blocks&row_id=eq.${x.id}&order=changed_at.desc&limit=40`);
+      const seen = new Set([x.body]);
+      older.textContent = '';
+      for (const h of past) {
+        if (seen.has(h.old.body)) continue;
+        seen.add(h.old.body);
+        older.append(item(new Date(h.changed_at).toLocaleString(), h.old.body.slice(0, 80) + '…', btn('Use this', () => {
+          title.value = h.old.title; body.value = h.old.body; touched(); say('Loaded. Publish or save a draft to keep it.'); })));
+      }
+      if (!older.childNodes.length) say('There are no earlier versions yet.');
+    })),
+    btn('Delete chapter', () => remove(b, x), 'danger')), older);
+}
+function remove(b, x){
+  if (!x.id) { dirty = false; bookScreen(b); return; }
+  if (confirm('Delete this page? You can restore it from Deleted items.'))
+    run(async () => { await change('blocks?id=eq.' + x.id, { deleted_at: new Date().toISOString() }); bookScreen(b); }, 'Deleted.');
+}
+
+/* ---- an art page ---- */
+function artScreen(b, x){
+  const wrap = screen(x.id ? 'Edit art page' : 'New art page', () => bookScreen(b));
+  const file = input('', 'file'); file.accept = 'image/png,image/jpeg,image/webp';
+  const img = el('img', 'thumb'); img.alt = ''; img.hidden = !x.image; if (x.image) img.src = x.image;
+  const caption = input(x.title); caption.placeholder = 'Optional';
+  const layout = select(x.layout, [['full', 'Fills the whole page'], ['framed', 'Framed, with a margin']]);
+  file.onchange = () => { if (file.files[0]) { img.src = URL.createObjectURL(file.files[0]); img.hidden = false; dirty = true; } };
+  caption.oninput = layout.onchange = () => dirty = true;
+  wrap.append(field('Picture', file), img, field('Caption', caption), field('Layout', layout),
+    el('p', 'note', 'Move it between chapters with the arrows on the book screen.'));
+  const save = published => run(async () => {
+    if (!file.files[0] && !x.image) return say('Choose a picture first.');
+    if (file.files[0]) { say('Uploading the picture…'); x.image = await upload(file.files[0], false); file.value = ''; }
+    const data = { title: caption.value.trim(), layout: layout.value, image: x.image, published };
+    const made = x.id ? await change('blocks?id=eq.' + x.id, data) : (await db('blocks', 'POST', { book_id: b.id, kind: 'art', position: x.position, ...data }))[0];
+    Object.assign(x, made); dirty = false;
+    say(published ? 'Published.' : 'Saved, hidden from visitors.');
+  });
+  wrap.append(row(btn('Publish', () => save(true), 'main'), btn('Save as hidden', () => save(false)),
+    btn('Delete art page', () => remove(b, x), 'danger')));
+}
+
+/* ---- deleted items ---- */
+async function binScreen(){
+  const wrap = screen('Deleted items', booksScreen);
+  await run(async () => {
+    const [books, blocks] = await Promise.all([db('books?select=*&deleted_at=not.is.null'), db('blocks?select=*&deleted_at=not.is.null')]);
+    const restore = (table, id) => btn('Restore', () => run(async () => { await change(`${table}?id=eq.${id}`, { deleted_at: null }); binScreen(); }, 'Restored.'), 'main');
+    books.forEach(b => wrap.append(item(b.title, 'Book', restore('books', b.id))));
+    blocks.forEach(x => wrap.append(item(x.title || (x.kind === 'art' ? 'Art page' : x.body.slice(0, 60) + '…'), x.kind === 'art' ? 'Art page' : 'Chapter', restore('blocks', x.id))));
+    if (!books.length && !blocks.length) wrap.append(el('p', '', 'Nothing has been deleted.'));
+  });
+}
+
+/* ---- backup ---- */
+function download(name, text, type){
+  const a = el('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name;
+  document.body.append(a); a.click(); a.remove();
+}
+async function exportAll(){
+  await run(async () => {
+    say('Gathering everything…');
+    const [books, blocks, drafts] = await Promise.all([db('books?select=*&order=position'), db('blocks?select=*&order=position'), db('drafts?select=*')]);
+    const pictures = {};
+    for (const url of [...books.map(b => b.cover_art), ...blocks.map(x => x.image)].filter(Boolean)) {
+      const blob = await (await fetch(url)).blob();
+      pictures[url] = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob); });
+    }
+    const day = new Date().toISOString().slice(0, 10);
+    const story = books.filter(b => !b.deleted_at).map(b => {
+      let n = 0;
+      return `=== ${b.title} ===\n\n` + blocks.filter(x => x.book_id === b.id && x.kind === 'chapter' && !x.deleted_at)
+        .map(x => `${chapterName(x, ++n)}\n\n${x.body}`).join('\n\n\n');
+    }).join('\n\n\n\n');
+    download(`hazel-writing-${day}.txt`, story, 'text/plain');
+    download(`hazel-full-backup-${day}.json`, JSON.stringify({ books, blocks, drafts, pictures }), 'application/json');
+  }, 'Two backup files downloaded.');
+}
+editBtn.onclick = booksScreen;
+addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });
 
 /* ---- database ---- */
 const DB = 'https://unjrghlodskphpykqaif.supabase.co';
@@ -687,6 +1103,13 @@ async function token(){
   return session?.access;
 }
 
+const lines = text => text.split('\n').map(l => l.trim()).filter(Boolean);
+const bookView = (b, blocks) => ({
+  id: b.slug, title: b.title, color: b.color, texture: b.texture, spine: b.spine || {},
+  art: b.cover_art || (b.spine?.noArt ? '' : { orchids: ORCHID, orphanage: BUILDING }[b.slug] || ''),
+  chapters: blocks.map(x => ({ kind: x.kind, title: x.title, paras: lines(x.body || ''), image: x.image, layout: x.layout }))
+});
+
 async function loadBooks(){
   const hint = document.querySelector('.hint');
   hint.textContent = 'Fetching the books…';
@@ -696,19 +1119,12 @@ async function loadBooks(){
       api('/rest/v1/books?select=*&deleted_at=is.null&order=position', { token: t }),
       api('/rest/v1/blocks?select=*&deleted_at=is.null&order=position', { token: t })
     ]);
-    BOOKS.splice(0, BOOKS.length, ...books.map(b => ({
-      id: b.slug, title: b.title, color: b.color, texture: b.texture,
-      art: b.cover_art || { orchids: ORCHID, orphanage: BUILDING }[b.slug] || '',
-      chapters: blocks.filter(x => x.book_id === b.id && x.kind === 'chapter')
-        .map(x => ({ title: x.title, paras: x.body.split('\n').map(l => l.trim()).filter(Boolean) }))
-    })));
+    // the shelf shows what visitors see; hidden books also appear for the two of you
+    BOOKS.splice(0, BOOKS.length, ...books.map(b => bookView(b, blocks.filter(x => x.book_id === b.id && x.published))));
     hint.textContent = 'Choose a book to take it off the shelf.';
     buildShelf();
-  } catch (e) {
-    console.error(e);
-    hint.textContent = 'The books couldn’t be loaded. ' + (e.status
-      ? `The database refused the request (error ${e.status}).`
-      : 'This page couldn’t reach the database. Previews inside a chat block this; open the live web address.');
+  } catch {
+    hint.textContent = 'The books couldn’t be loaded. Check your connection, then refresh the page.';
   }
 }
 
@@ -729,6 +1145,7 @@ const padlock = open => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hi
   <rect x="5" y="10.5" width="14" height="10.5" rx="2.5" fill="#e3cb94"/>
   <path d="M12 14.2a1.4 1.4 0 0 1 .7 2.6v1.7h-1.4v-1.7a1.4 1.4 0 0 1 .7-2.6z" fill="#1d2419"/></svg>`;
 function showLock(){
+  if (typeof studioToggle === 'function') studioToggle(!!session);
   lockBtn.innerHTML = padlock(!!session);
   lockBtn.setAttribute('aria-label', session ? 'Lock editing' : 'Unlock editing');
 }
@@ -739,7 +1156,7 @@ async function unlock(){
   try {
     await signIn('password', { email: PEOPLE[who], password: pass }, who);
     $('pass').value = ''; lockBox.close(); showLock(); await loadBooks();
-    document.querySelector('.hint').textContent = `Unlocked. Editing tools arrive in the next update, ${who}.`;
+    document.querySelector('.hint').textContent = `Unlocked. Choose “Edit books” to make changes, ${who}.`;
   } catch (e) {
     $('lockMsg').textContent = e.status >= 400 && e.status < 500 ? 'That password didn’t work. Try again.' : 'Couldn’t reach the database. Try again in a moment.';
   }
