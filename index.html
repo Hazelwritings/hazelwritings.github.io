@@ -154,6 +154,11 @@ h1{font-family:var(--display);font-weight:600;font-style:italic;font-size:clamp(
 .mark{display:block;text-align:center}
 .mark svg{display:inline-block;width:3.6em;height:1.2em;vertical-align:middle}
 p.break .mark{opacity:1}
+.cover .frame.fr-none{display:none}
+.cover.has-arch h2{top:18%;left:16%;right:12%;font-size:calc(11cqw * var(--fit,1))}
+.cover.has-flourish h2,.cover.has-leaves h2,.cover.has-deco h2{top:12.5%;left:17%;right:13%;font-size:calc(11.5cqw * var(--fit,1))}
+.cover .frame.fr-flourish,.cover .frame.fr-deco,.cover .frame.fr-arch,.cover .frame.fr-leaves{border:0;outline:0;color:var(--gold);opacity:.85}
+.frame svg{display:block;width:100%;height:100%;overflow:visible}
 .spine .emblem{display:block;flex:none;width:80%;text-align:center;color:var(--gold);position:relative;z-index:2;font-size:calc(var(--t)*.34);line-height:1}
 .spine .emblem svg{width:100%;height:auto}
 .spine i::before,.spine i::after{background:var(--gold)}
@@ -371,6 +376,25 @@ function ornament(look, cls){
   return m;
 }
 const BANDS = { raised:'Raised bands', lines:'Fine double lines', plain:'Completely plain', panel:'Title panel', blocks:'Wide metal bands', diamonds:'Diamond rows', flourish:'Flourishes' };
+/* cover frames, drawn in a 172 x 273 box; corner pieces are drawn once and mirrored */
+const FRAMES = { double:'Double line (the original)', flourish:'Curled corners', deco:'Art deco', arch:'Arch, like the shelf', leaves:'Vine corners', none:'No frame' };
+const corners = d => ['', 'translate(172 0) scale(-1 1)', 'translate(0 273) scale(1 -1)', 'translate(172 273) scale(-1 -1)'].map(t => `<g transform="${t}">${d}</g>`).join('');
+const leaf = (x, y, turn) => `<path d="M0 0C3-4 8-4 11 0 8 4 3 4 0 0Z" transform="translate(${x} ${y}) rotate(${turn})" fill="currentColor" stroke="none"/>`;
+const FRAME_ART = {
+  flourish: '<path d="M34 3H138M34 270H138M3 34V239M169 34V239" stroke-width=".8"/>' + corners(
+    '<path d="M34 3C22 3 20 14 27 15c6 1 7-7 1-7M3 34C3 22 14 20 15 27c1 6-7 7-7 1M34 3C16 3 3 16 3 34M22 8C13 11 11 13 8 22" stroke-width="1.1"/><circle cx="14" cy="14" r="1.8" fill="currentColor"/>'),
+  deco: '<path d="M30 3H142M30 270H142M3 30V243M169 30V243M30 8H142M30 265H142M8 30V243M164 30V243" stroke-width=".8"/>' + corners(
+    '<path d="M3 30V3H30M8 30V20H20V8H30M13 25V13H25M3 3L13 13" stroke-width="1.1"/>'),
+  arch: '<path d="M3 270V62C3 28 40 3 86 3S169 28 169 62V270Z" stroke-width="1.3"/><path d="M8 265V63C8 33 43 9 86 9S164 33 164 63V265Z" stroke-width=".7"/>',
+  leaves: corners('<path d="M3 62C2 30 8 10 30 5S52 4 58 3M3 3C10 8 12 16 9 22" stroke-width=".9"/>' +
+    leaf(4, 46, -55) + leaf(4, 40, -125) + leaf(5, 27, -20) + leaf(10, 14, -100) + leaf(17, 9, 15) + leaf(31, 5, -40) + leaf(39, 5, 35) + leaf(52, 3.500, 0))
+};
+function frameEl(design){
+  const kind = FRAMES[design.frame] ? design.frame : design.hideTitle ? 'none' : 'double';
+  const f = el('div', 'frame fr-' + kind);
+  if (FRAME_ART[kind]) f.innerHTML = `<svg viewBox="0 0 172 273" preserveAspectRatio="none" fill="none" stroke="currentColor" aria-hidden="true">${FRAME_ART[kind]}</svg>`;
+  return f;
+}
 function setFonts(look){
   const root = document.documentElement.style;
   root.setProperty('--head', family(look.headFont, 'cormorant'));
@@ -394,6 +418,9 @@ function coverEl(b){
   c.querySelector('.art').style.setProperty('--art', `url(${b.art})`);
   c.querySelector('h2').textContent = b.title;
   const design = b.spine || {};
+  const rim = frameEl(design);
+  c.querySelector('.frame').replaceWith(rim);
+  c.classList.add('has-' + rim.classList[1].slice(3));
   c.style.setProperty('--gold', inkOf(design));
   if (design.metal === 'black') c.classList.add('flat-ink');
   c.style.setProperty('--title-font', family(design.titleFont, 'cormorant'));
@@ -403,7 +430,7 @@ function coverEl(b){
     c.querySelector('.art').remove();
     const img = el('img', 'full-art'); img.src = b.art; img.alt = '';
     c.prepend(img);
-    if (b.spine.hideTitle) c.querySelectorAll('h2, p, .frame').forEach(x => x.remove());
+    if (b.spine.hideTitle) c.querySelectorAll('h2, p').forEach(x => x.remove());
   }
   c.querySelector('p').textContent = AUTHOR;
   return c;
@@ -698,7 +725,9 @@ function buildPages(w, h){
   pages.push(makePage(el('div','end','To be continued')));
   if (pages.length % 2 === 0) pages.push(makePage()); // even total, so the back cover closes on its own
   const back = el('div','page'); back.dataset.density = 'hard';
-  const bc = el('div','cover'); bc.style.setProperty('--c', cur.color); bc.classList.add('tex-' + cur.texture); bc.innerHTML = '<div class="shade" style="transform:scaleX(-1)"></div><div class="frame" style="inset:4.5% 9% 4.5% 5%"></div>';
+  const bc = el('div','cover'); bc.style.setProperty('--c', cur.color); bc.classList.add('tex-' + cur.texture); bc.innerHTML = '<div class="shade" style="transform:scaleX(-1)"></div>';
+  bc.style.setProperty('--gold', inkOf(cur.spine || {}));
+  const rim = frameEl(cur.spine || {}); rim.style.inset = '4.5% 9% 4.5% 5%'; bc.append(rim);
   back.append(bc); pages.push(back);
   return pages;
 }
@@ -1051,6 +1080,7 @@ async function bookScreen(b){
   const texture = select(b.texture, [['worn', 'Worn leather'], ['fine', 'Fine leather'], ['cracked', 'Cracked leather'], ['smooth', 'Smooth']]);
   const metal = select(look.metal || 'gold', Object.entries(METALS).map(([k, v]) => [k, v[0]]));
   const ink = input(look.ink || '#7fb8c9', 'color'), inkField = field('Your lettering colour', ink);
+  const frame = select(look.frame || (look.hideTitle ? 'none' : 'double'), Object.entries(FRAMES));
   const titleFont = select(look.titleFont || 'cormorant', fontChoices());
   const font = select(look.font === 'serif' ? 'garamond' : look.font || 'cormorant', [...fontChoices(), ['italic', 'Cormorant italic']]);
   const headFont = select(look.headFont || 'cormorant', fontChoices());
@@ -1072,7 +1102,7 @@ async function bookScreen(b){
   const peek = el('div', 'peek');
   const current = () => ({ ...b, title: title.value.trim() || b.title, color: colour.value, texture: texture.value,
     spine: { metal: metal.value, ink: ink.value, text: spineText.value.trim(), font: font.value, titleFont: titleFont.value, headFont: headFont.value, bodyFont: bodyFont.value,
-      ornament: symbol.value, ornamentText: custom.value, bands: bands.value, emblem: emblem.value, coverStyle: style.value, hideTitle: hide.checked, noArt: none.checked,
+      ornament: symbol.value, ornamentText: custom.value, frame: frame.value, bands: bands.value, emblem: emblem.value, coverStyle: style.value, hideTitle: hide.checked, noArt: none.checked,
       spineImage: spineOff.checked ? '' : look.spineImage || '', spineHideText: spineHide.checked } });
   const draw = () => {   // live preview of spine, cover and a chapter opening
     inkField.hidden = metal.value !== 'custom';
@@ -1096,6 +1126,7 @@ async function bookScreen(b){
   const group = (name, ...kids) => { const d = el('details'); d.append(el('summary', '', name), ...kids); return d; };
   form.append(field('Title', title), peek,
     group('Colours and binding', field('Cover colour', colour), field('Binding', texture), field('Lettering colour', metal), inkField),
+    group('Cover frame', field('Frame', frame)),
     group('Fonts', field('Cover and title page', titleFont), field('Spine', font), field('Chapter headings', headFont), field('Story text', bodyFont)),
     group('Chapter symbol', el('p', 'note', 'Used under every chapter title and at scene breaks in this book.'), field('Symbol', symbol), customField),
     group('Spine design', field('Style', bands), field('Small symbol on the spine', emblem), field('Spine wording', spineText),
